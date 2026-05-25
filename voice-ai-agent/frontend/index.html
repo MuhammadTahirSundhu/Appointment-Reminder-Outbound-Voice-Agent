@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoiceAgent — Appointment Reminder AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ── Reset & Tokens ─────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0c0f14;
+      --surface:   #131720;
+      --surface2:  #1a2030;
+      --border:    #252d3d;
+      --border2:   #2e3a50;
+      --accent:    #4f8ef7;
+      --accent-lo: rgba(79,142,247,.12);
+      --accent-glow: rgba(79,142,247,.35);
+      --green:     #34d399;
+      --green-lo:  rgba(52,211,153,.1);
+      --red:       #f87171;
+      --red-lo:    rgba(248,113,113,.1);
+      --amber:     #fbbf24;
+      --amber-lo:  rgba(251,191,36,.1);
+      --text:      #e2e8f0;
+      --text2:     #94a3b8;
+      --text3:     #4a5568;
+      --radius:    10px;
+      --radius-lg: 16px;
+      --mono:      'DM Mono', monospace;
+      --sans:      'DM Sans', sans-serif;
+      --shadow:    0 4px 24px rgba(0,0,0,.45);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Grid noise texture ─────────────────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(79,142,247,.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(79,142,247,.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Layout ─────────────────────────────────────────────────────────── */
+    .app {
+      position: relative;
+      z-index: 1;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 28px 24px 60px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: auto auto 1fr;
+      gap: 20px;
+    }
+
+    /* ── Header ─────────────────────────────────────────────────────────── */
+    .header {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      width: 42px; height: 42px;
+      background: var(--accent-lo);
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      display: grid; place-items: center;
+      flex-shrink: 0;
+    }
+
+    .logo svg { color: var(--accent); }
+
+    .header-text h1 {
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -.3px;
+      color: var(--text);
+    }
+
+    .header-text p {
+      font-size: 13px;
+      color: var(--text2);
+      font-weight: 300;
+    }
+
+    .header-badge {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--text3);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+    }
+
+    /* ── Cards ──────────────────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+    }
+
+    .card-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--text3);
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title::before {
+      content: '';
+      width: 3px; height: 12px;
+      background: var(--accent);
+      border-radius: 2px;
+    }
+
+    /* ── Form ───────────────────────────────────────────────────────────── */
+    .form-card { grid-column: 1; }
+
+    .field { margin-bottom: 16px; }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text2);
+      margin-bottom: 6px;
+    }
+
+    label span { color: var(--red); margin-left: 2px; }
+
+    input, select, textarea {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      padding: 10px 13px;
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+      -webkit-appearance: none;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-lo);
+    }
+
+    input::placeholder, textarea::placeholder {
+      color: var(--text3);
+      font-weight: 300;
+    }
+
+    select option { background: var(--surface2); }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    textarea { resize: vertical; min-height: 60px; }
+
+    /* ── Scenario badge ─────────────────────────────────────────────────── */
+    .scenario-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--accent);
+      background: var(--accent-lo);
+      border: 1px solid rgba(79,142,247,.25);
+      border-radius: 6px;
+      padding: 4px 10px;
+      margin-bottom: 18px;
+    }
+
+    /* ── Call button ────────────────────────────────────────────────────── */
+    .btn-call {
+      width: 100%;
+      padding: 13px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-family: var(--sans);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: opacity .15s, transform .1s, box-shadow .2s;
+      box-shadow: 0 0 0 0 var(--accent-glow);
+    }
+
+    .btn-call:hover:not(:disabled) {
+      opacity: .9;
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+
+    .btn-call:active:not(:disabled) { transform: scale(.98); }
+    .btn-call:disabled { opacity: .45; cursor: not-allowed; }
+
+    .btn-call.loading { animation: pulse-btn 1.4s ease-in-out infinite; }
+
+    @keyframes pulse-btn {
+      0%, 100% { box-shadow: 0 0 0 0 var(--accent-glow); }
+      50% { box-shadow: 0 0 24px var(--accent-glow); }
+    }
+
+    /* ── Status / Preview card ──────────────────────────────────────────── */
+    .status-card { grid-column: 2; }
+
+    /* ── Status display ─────────────────────────────────────────────────── */
+    .status-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      min-height: 200px;
+      color: var(--text3);
+      font-size: 13px;
+      text-align: center;
+    }
+
+    .status-empty svg { opacity: .3; }
+
+    .call-status-box {
+      display: none;
+    }
+
+    .call-status-box.visible { display: block; }
+
+    .status-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      border-radius: 20px;
+      padding: 4px 12px;
+    }
+
+    .status-pill.pending, .status-pill.queued  { background: var(--amber-lo); color: var(--amber); }
+    .status-pill.ringing, .status-pill.in-progress { background: var(--accent-lo); color: var(--accent); }
+    .status-pill.completed { background: var(--green-lo); color: var(--green); }
+    .status-pill.failed, .status-pill.cancelled { background: var(--red-lo); color: var(--red); }
+    .status-pill.no-answer, .status-pill.busy { background: var(--amber-lo); color: var(--amber); }
+
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .status-dot.pulse { animation: dot-pulse 1.2s ease-in-out infinite; }
+
+    @keyframes dot-pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: .4; transform: scale(.7); }
+    }
+
+    .call-meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .meta-item {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+    }
+
+    .meta-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--text3);
+      margin-bottom: 3px;
+    }
+
+    .meta-value {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+      font-family: var(--mono);
+    }
+
+    /* Outcome badges */
+    .outcome-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 5px;
+    }
+
+    .outcome-confirmed  { background: var(--green-lo); color: var(--green); }
+    .outcome-cancelled  { background: var(--red-lo); color: var(--red); }
+    .outcome-rescheduled{ background: var(--amber-lo); color: var(--amber); }
+    .outcome-unknown    { background: var(--surface2); color: var(--text3); }
+    .outcome-voicemail  { background: var(--accent-lo); color: var(--accent); }
+    .outcome-no_answer  { background: var(--amber-lo); color: var(--amber); }
+
+    /* ── Transcript ──────────────────────────────────────────────────────── */
+    .transcript-box {
+      margin-top: 14px;
+    }
+
+    .transcript-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--text3);
+      margin-bottom: 8px;
+    }
+
+    .transcript-scroll {
+      max-height: 180px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 4px;
+    }
+
+    .transcript-scroll::-webkit-scrollbar { width: 4px; }
+    .transcript-scroll::-webkit-scrollbar-track { background: transparent; }
+    .transcript-scroll::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+    .transcript-turn {
+      display: flex;
+      gap: 8px;
+    }
+
+    .turn-role {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      min-width: 52px;
+      padding-top: 3px;
+      flex-shrink: 0;
+    }
+
+    .turn-role.assistant { color: var(--accent); }
+    .turn-role.user { color: var(--green); }
+
+    .turn-text {
+      font-size: 12.5px;
+      color: var(--text2);
+      background: var(--surface2);
+      border-radius: 6px;
+      padding: 6px 10px;
+      flex: 1;
+      line-height: 1.5;
+    }
+
+    /* ── History table ──────────────────────────────────────────────────── */
+    .history-card { grid-column: 1 / -1; }
+
+    .history-empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 80px;
+      color: var(--text3);
+      font-size: 13px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    thead th {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--text3);
+      text-align: left;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background .12s;
+      cursor: pointer;
+    }
+
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--surface2); }
+
+    tbody td {
+      padding: 10px 12px;
+      font-size: 12.5px;
+      vertical-align: middle;
+    }
+
+    .td-phone { font-family: var(--mono); color: var(--text2); }
+    .td-time  { font-family: var(--mono); color: var(--text3); font-size: 11px; }
+
+    /* ── Toast ──────────────────────────────────────────────────────────── */
+    .toast-container {
+      position: fixed;
+      bottom: 24px; right: 24px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: var(--surface2);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      font-size: 13px;
+      color: var(--text);
+      max-width: 320px;
+      box-shadow: var(--shadow);
+      animation: toast-in .25s ease;
+      pointer-events: auto;
+    }
+
+    .toast.success { border-color: var(--green); }
+    .toast.error   { border-color: var(--red); }
+
+    @keyframes toast-in {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Polling indicator ──────────────────────────────────────────────── */
+    .poll-indicator {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text3);
+      font-family: var(--mono);
+      margin-top: 10px;
+    }
+
+    .poll-indicator.active { display: flex; }
+
+    .poll-dot {
+      width: 5px; height: 5px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: dot-pulse 1s ease-in-out infinite;
+    }
+
+    /* ── Summary box ────────────────────────────────────────────────────── */
+    .summary-box {
+      margin-top: 12px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      font-size: 12.5px;
+      color: var(--text2);
+      line-height: 1.55;
+    }
+
+    .summary-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--text3);
+      margin-bottom: 4px;
+    }
+
+    /* ── Responsive ─────────────────────────────────────────────────────── */
+    @media (max-width: 760px) {
+      .app { grid-template-columns: 1fr; }
+      .form-card, .status-card, .history-card { grid-column: 1; }
+      .field-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ── Header ──────────────────────────────────────────────────────────── -->
+  <header class="header">
+    <div class="logo">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.8 19.79 19.79 0 01.06 1.18 2 2 0 012 .02h3a2 2 0 012 1.72c.127.96.362 1.903.7 2.81a2 2 0 01-.45 2.11L6.09 7.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 14.92v2z"/>
+      </svg>
+    </div>
+    <div class="header-text">
+      <h1>VoiceAgent</h1>
+      <p>Appointment Reminder &amp; Confirmation — powered by Vapi</p>
+    </div>
+    <div class="header-badge" id="healthBadge">
+      <span id="healthDot" style="width:6px;height:6px;border-radius:50%;background:var(--text3);display:inline-block"></span>
+      <span id="healthText">checking...</span>
+    </div>
+  </header>
+
+  <!-- ── Initiate Call ────────────────────────────────────────────────────── -->
+  <section class="card form-card">
+    <div class="card-title">Initiate Call</div>
+
+    <div class="scenario-badge">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
+      </svg>
+      Scenario: Appointment Reminder
+    </div>
+
+    <!-- Phone -->
+    <div class="field">
+      <label>Phone Number <span>*</span></label>
+      <input id="phoneNumber" type="tel" placeholder="+1 (415) 555-2671" />
+    </div>
+
+    <!-- Patient info row -->
+    <div class="field-row">
+      <div class="field">
+        <label>Patient Name <span>*</span></label>
+        <input id="patientName" type="text" placeholder="Jane Doe" />
+      </div>
+      <div class="field">
+        <label>Appointment Type</label>
+        <input id="appointmentType" type="text" placeholder="Annual Physical" />
+      </div>
+    </div>
+
+    <!-- Date / Time row -->
+    <div class="field-row">
+      <div class="field">
+        <label>Date <span>*</span></label>
+        <input id="appointmentDate" type="text" placeholder="Monday, June 2nd, 2025" />
+      </div>
+      <div class="field">
+        <label>Time <span>*</span></label>
+        <input id="appointmentTime" type="text" placeholder="10:30 AM" />
+      </div>
+    </div>
+
+    <!-- Doctor / Clinic row -->
+    <div class="field-row">
+      <div class="field">
+        <label>Doctor Name <span>*</span></label>
+        <input id="doctorName" type="text" placeholder="Dr. Sarah Johnson" />
+      </div>
+      <div class="field">
+        <label>Clinic Name</label>
+        <input id="clinicName" type="text" placeholder="HealthFirst Medical Center" />
+      </div>
+    </div>
+
+    <!-- Prep instructions -->
+    <div class="field">
+      <label>Prep Instructions <small>(optional)</small></label>
+      <textarea id="prepInstructions" placeholder="e.g. Please fast for 8 hours before your appointment."></textarea>
+    </div>
+
+    <button class="btn-call" id="callBtn" onclick="initiateCall()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.8 19.79 19.79 0 01.06 1.18 2 2 0 012 .02h3a2 2 0 012 1.72c.127.96.362 1.903.7 2.81a2 2 0 01-.45 2.11L6.09 7.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 14.92v2z"/>
+      </svg>
+      <span id="callBtnLabel">Start Outbound Call</span>
+    </button>
+  </section>
+
+  <!-- ── Live Status ──────────────────────────────────────────────────────── -->
+  <section class="card status-card">
+    <div class="card-title">Live Status</div>
+
+    <div class="status-empty" id="statusEmpty">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+        <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.8 19.79 19.79 0 01.06 1.18 2 2 0 012 .02h3a2 2 0 012 1.72c.127.96.362 1.903.7 2.81a2 2 0 01-.45 2.11L6.09 7.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 14.92v2z"/>
+      </svg>
+      <p>No active call.<br/>Fill the form and press <em>Start Outbound Call</em>.</p>
+    </div>
+
+    <div class="call-status-box" id="statusBox">
+      <div class="status-header">
+        <div class="status-pill" id="statusPill">
+          <div class="status-dot" id="statusDot"></div>
+          <span id="statusText">pending</span>
+        </div>
+        <div style="margin-left:auto;font-size:11px;color:var(--text3);font-family:var(--mono)" id="callIdDisplay"></div>
+      </div>
+
+      <div class="call-meta">
+        <div class="meta-item">
+          <div class="meta-label">To</div>
+          <div class="meta-value" id="metaPhone">—</div>
+        </div>
+        <div class="meta-item">
+          <div class="meta-label">Patient</div>
+          <div class="meta-value" id="metaPatient">—</div>
+        </div>
+        <div class="meta-item">
+          <div class="meta-label">Duration</div>
+          <div class="meta-value" id="metaDuration">—</div>
+        </div>
+        <div class="meta-item">
+          <div class="meta-label">Outcome</div>
+          <div class="meta-value" id="metaOutcome">—</div>
+        </div>
+      </div>
+
+      <div class="poll-indicator" id="pollIndicator">
+        <div class="poll-dot"></div>
+        polling for updates…
+      </div>
+
+      <div class="summary-box" id="summaryBox" style="display:none">
+        <div class="summary-label">AI Summary</div>
+        <div id="summaryText"></div>
+      </div>
+
+      <div class="transcript-box" id="transcriptBox" style="display:none">
+        <div class="transcript-title">Transcript</div>
+        <div class="transcript-scroll" id="transcriptScroll"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── History ──────────────────────────────────────────────────────────── -->
+  <section class="card history-card">
+    <div class="card-title">
+      Call History
+      <button onclick="loadHistory()" style="margin-left:auto;background:none;border:1px solid var(--border);color:var(--text2);border-radius:6px;padding:3px 10px;font-size:11px;cursor:pointer;font-family:var(--sans)">Refresh</button>
+    </div>
+
+    <div id="historyEmpty" class="history-empty">No calls yet.</div>
+
+    <table id="historyTable" style="display:none">
+      <thead>
+        <tr>
+          <th>Phone</th>
+          <th>Patient</th>
+          <th>Status</th>
+          <th>Outcome</th>
+          <th>Duration</th>
+          <th>Time</th>
+        </tr>
+      </thead>
+      <tbody id="historyBody"></tbody>
+    </table>
+  </section>
+
+</div>
+
+<!-- ── Toast container ───────────────────────────────────────────────────── -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+  /* ── Config ──────────────────────────────────────────────────────────────── */
+  const API = '';   // same-origin (FastAPI serves both)
+  let activeCallId = null;
+  let pollTimer = null;
+
+  /* ── Health check ────────────────────────────────────────────────────────── */
+  async function checkHealth() {
+    try {
+      const r = await fetch(`${API}/api/health`);
+      const data = await r.json();
+      const dot = document.getElementById('healthDot');
+      const txt = document.getElementById('healthText');
+      if (data.vapi_configured) {
+        dot.style.background = 'var(--green)';
+        txt.textContent = 'Vapi connected';
+      } else {
+        dot.style.background = 'var(--amber)';
+        txt.textContent = 'Vapi not configured';
+      }
+    } catch {
+      document.getElementById('healthDot').style.background = 'var(--red)';
+      document.getElementById('healthText').textContent = 'backend offline';
+    }
+  }
+
+  /* ── Toast ───────────────────────────────────────────────────────────────── */
+  function toast(msg, type = '') {
+    const c = document.getElementById('toastContainer');
+    const t = document.createElement('div');
+    t.className = `toast ${type}`;
+    t.textContent = msg;
+    c.appendChild(t);
+    setTimeout(() => t.remove(), 4000);
+  }
+
+  /* ── Initiate Call ───────────────────────────────────────────────────────── */
+  async function initiateCall() {
+    const phone    = document.getElementById('phoneNumber').value.trim();
+    const patient  = document.getElementById('patientName').value.trim();
+    const date     = document.getElementById('appointmentDate').value.trim();
+    const time     = document.getElementById('appointmentTime').value.trim();
+    const doctor   = document.getElementById('doctorName').value.trim();
+    const clinic   = document.getElementById('clinicName').value.trim();
+    const apptType = document.getElementById('appointmentType').value.trim();
+    const prep     = document.getElementById('prepInstructions').value.trim();
+
+    if (!phone || !patient || !date || !time || !doctor) {
+      toast('Please fill in all required fields (*)','error');
+      return;
+    }
+
+    const btn = document.getElementById('callBtn');
+    const label = document.getElementById('callBtnLabel');
+    btn.disabled = true;
+    btn.classList.add('loading');
+    label.textContent = 'Connecting…';
+
+    const body = {
+      phone_number: phone,
+      scenario_type: 'appointment_reminder',
+      appointment_details: {
+        patient_name: patient,
+        appointment_date: date,
+        appointment_time: time,
+        doctor_name: doctor,
+        clinic_name: clinic || 'HealthFirst Medical Center',
+        appointment_type: apptType || 'General Checkup',
+        clinic_address: '123 Health Street, Suite 200',
+        clinic_phone: '(555) 123-4567',
+        ...(prep ? { prep_instructions: prep } : {}),
+      },
+    };
+
+    try {
+      const r = await fetch(`${API}/api/calls`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({ detail: r.statusText }));
+        throw new Error(err.detail || 'Call initiation failed');
+      }
+
+      const data = await r.json();
+      activeCallId = data.call_id;
+
+      toast(`Call initiated! ID: ${data.call_id.slice(0,8)}…`, 'success');
+      showStatus({ call_id: data.call_id, status: data.status, phone_number: phone, appointment_details: body.appointment_details });
+      startPolling(data.call_id);
+      loadHistory();
+
+    } catch (e) {
+      toast(`Error: ${e.message}`, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('loading');
+      label.textContent = 'Start Outbound Call';
+    }
+  }
+
+  /* ── Status Display ──────────────────────────────────────────────────────── */
+  const TERMINAL = new Set(['completed','failed','cancelled','no-answer','busy']);
+
+  function showStatus(call) {
+    document.getElementById('statusEmpty').style.display = 'none';
+    const box = document.getElementById('statusBox');
+    box.classList.add('visible');
+
+    const status = call.status || 'pending';
+    const pill = document.getElementById('statusPill');
+    pill.className = `status-pill ${status}`;
+
+    const dot = document.getElementById('statusDot');
+    dot.className = `status-dot${['ringing','in-progress','queued'].includes(status) ? ' pulse' : ''}`;
+
+    document.getElementById('statusText').textContent = status.replace(/-/g,' ');
+    document.getElementById('callIdDisplay').textContent = call.call_id?.slice(0,8) + '…';
+
+    document.getElementById('metaPhone').textContent   = call.phone_number || '—';
+    document.getElementById('metaPatient').textContent = call.appointment_details?.patient_name || '—';
+    document.getElementById('metaDuration').textContent =
+      call.duration_seconds ? `${call.duration_seconds}s` : '—';
+
+    // Outcome
+    const outcomeMeta = document.getElementById('metaOutcome');
+    if (call.outcome && call.outcome !== 'unknown') {
+      outcomeMeta.innerHTML = `<span class="outcome-badge outcome-${call.outcome}">${call.outcome}</span>`;
+    } else {
+      outcomeMeta.textContent = call.outcome || '—';
+    }
+
+    // Polling indicator
+    const poll = document.getElementById('pollIndicator');
+    poll.className = `poll-indicator${TERMINAL.has(status) ? '' : ' active'}`;
+
+    // Summary
+    const summaryBox = document.getElementById('summaryBox');
+    if (call.summary) {
+      summaryBox.style.display = 'block';
+      document.getElementById('summaryText').textContent = call.summary;
+    } else {
+      summaryBox.style.display = 'none';
+    }
+
+    // Transcript
+    const txBox = document.getElementById('transcriptBox');
+    const txScroll = document.getElementById('transcriptScroll');
+    if (call.transcript && call.transcript.length > 0) {
+      txBox.style.display = 'block';
+      txScroll.innerHTML = '';
+      call.transcript.forEach(turn => {
+        const role = (turn.role || 'unknown').toLowerCase();
+        const el = document.createElement('div');
+        el.className = 'transcript-turn';
+        el.innerHTML = `
+          <div class="turn-role ${role === 'assistant' ? 'assistant' : 'user'}">${role === 'assistant' ? 'Agent' : 'Patient'}</div>
+          <div class="turn-text">${escHtml(turn.text || '')}</div>`;
+        txScroll.appendChild(el);
+      });
+      txScroll.scrollTop = txScroll.scrollHeight;
+    } else {
+      txBox.style.display = 'none';
+    }
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  /* ── Polling ─────────────────────────────────────────────────────────────── */
+  function startPolling(callId) {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(() => pollCall(callId), 3000);
+  }
+
+  async function pollCall(callId) {
+    try {
+      const r = await fetch(`${API}/api/calls/${callId}`);
+      if (!r.ok) return;
+      const data = await r.json();
+      showStatus(data);
+      if (TERMINAL.has(data.status)) {
+        clearInterval(pollTimer);
+        loadHistory();
+        toast(`Call ended — status: ${data.status}`, data.status === 'completed' ? 'success' : 'error');
+      }
+    } catch { /* silent */ }
+  }
+
+  /* ── History ─────────────────────────────────────────────────────────────── */
+  async function loadHistory() {
+    try {
+      const r = await fetch(`${API}/api/calls?limit=20`);
+      if (!r.ok) return;
+      const data = await r.json();
+      renderHistory(data.calls || []);
+    } catch { /* silent */ }
+  }
+
+  function renderHistory(calls) {
+    const empty = document.getElementById('historyEmpty');
+    const table = document.getElementById('historyTable');
+    const body  = document.getElementById('historyBody');
+
+    if (!calls.length) {
+      empty.style.display = 'flex';
+      table.style.display = 'none';
+      return;
+    }
+
+    empty.style.display = 'none';
+    table.style.display = 'table';
+    body.innerHTML = '';
+
+    calls.forEach(c => {
+      const tr = document.createElement('tr');
+      tr.onclick = () => { showStatus(c); activeCallId = c.call_id; };
+
+      const outcome = c.outcome || '—';
+      const outcomeHtml = (c.outcome && c.outcome !== 'unknown')
+        ? `<span class="outcome-badge outcome-${c.outcome}">${c.outcome}</span>`
+        : `<span style="color:var(--text3)">${outcome}</span>`;
+
+      tr.innerHTML = `
+        <td class="td-phone">${escHtml(c.phone_number)}</td>
+        <td>${escHtml(c.appointment_details?.patient_name || '—')}</td>
+        <td><span class="status-pill ${c.status}" style="font-size:10px;padding:2px 8px">${c.status}</span></td>
+        <td>${outcomeHtml}</td>
+        <td class="td-time">${c.duration_seconds ? c.duration_seconds + 's' : '—'}</td>
+        <td class="td-time">${new Date(c.started_at).toLocaleTimeString()}</td>`;
+      body.appendChild(tr);
+    });
+  }
+
+  /* ── Init ────────────────────────────────────────────────────────────────── */
+  checkHealth();
+  loadHistory();
+  setInterval(checkHealth, 30000);
+</script>
+</body>
+</html>
